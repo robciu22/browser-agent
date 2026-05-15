@@ -7,3 +7,6 @@ requests>=2.31
 playwright>=1.40
 pydantic>=2.0
 streamlit>=1.35
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart>=0.0.9
