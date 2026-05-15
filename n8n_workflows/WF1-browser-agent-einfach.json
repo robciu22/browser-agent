@@ -1,0 +1,163 @@
+{
+  "name": "Browser Agent — Einfach (täglich)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-1",
+      "name": "Montag–Freitag 7 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8504/research",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "Data Scientist KI-Engineer Jobs Berlin remote 2025"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "http-1",
+      "name": "Browser Agent aufrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.success }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-1",
+      "name": "Erfolgreich?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "contact@ai-processintelligence.com",
+        "subject": "=🔍 KI-Jobs Report — {{ $now.format('dd.MM.yyyy') }}",
+        "message": "=<h2>Browser Research Agent — Tagesbericht</h2>\n\n<p><strong>Suchanfrage:</strong> {{ $('Browser Agent aufrufen').item.json.query }}</p>\n<p><strong>Optimiert zu:</strong> {{ $('Browser Agent aufrufen').item.json.optimierte_suchanfrage }}</p>\n<p><strong>Konfidenz:</strong> {{ $('Browser Agent aufrufen').item.json.confidence }}</p>\n<p><strong>Dauer:</strong> {{ $('Browser Agent aufrufen').item.json.duration_seconds }}s</p>\n\n<h3>📋 Zusammenfassung</h3>\n<p>{{ $('Browser Agent aufrufen').item.json.zusammenfassung }}</p>\n\n<h3>🔑 Kernpunkte</h3>\n<ul>\n{{ $('Browser Agent aufrufen').item.json.kernpunkte.map(p => '<li>' + p + '</li>').join('\\n') }}\n</ul>\n\n<h3>🔗 Quellen</h3>\n<ul>\n{{ $('Browser Agent aufrufen').item.json.quellen.map(u => '<li><a href=\"' + u + '\">' + u + '</a></li>').join('\\n') }}\n</ul>",
+        "options": {
+          "appendAttributionToSubject": false
+        }
+      },
+      "id": "gmail-1",
+      "name": "E-Mail senden",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [910, 220],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1",
+          "name": "My Gmail connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "fehler",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        }
+      },
+      "id": "set-1",
+      "name": "Fehler loggen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [910, 380]
+    }
+  ],
+  "connections": {
+    "Montag–Freitag 7 Uhr": {
+      "main": [
+        [
+          {
+            "node": "Browser Agent aufrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Browser Agent aufrufen": {
+      "main": [
+        [
+          {
+            "node": "Erfolgreich?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erfolgreich?": {
+      "main": [
+        [
+          {
+            "node": "E-Mail senden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler loggen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Einfacher Workflow: Schedule → Browser Agent API → E-Mail. Timeout auf 180s gesetzt. Anpassen: Query in 'Browser Agent aufrufen' ändern."
+  }
+}

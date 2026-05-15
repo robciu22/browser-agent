@@ -1,0 +1,169 @@
+{
+  "name": "Browser Agent — Async (mit Polling)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-2",
+      "name": "Montag–Freitag 7 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8504/research/async",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "Data Scientist KI-Engineer Jobs Berlin remote 2025"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-async",
+      "name": "Task starten (async)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "amount": 90,
+        "unit": "seconds"
+      },
+      "id": "wait-1",
+      "name": "90 Sekunden warten",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://localhost:8504/task/{{ $('Task starten (async)').item.json.task_id }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-poll",
+      "name": "Ergebnis abholen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "done"
+            }
+          ]
+        }
+      },
+      "id": "if-done",
+      "name": "Fertig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "contact@ai-processintelligence.com",
+        "subject": "=🔍 KI-Jobs Report — {{ $now.format('dd.MM.yyyy') }}",
+        "message": "=<h2>Browser Research Agent — Tagesbericht</h2>\n\n<p><strong>Task-ID:</strong> {{ $('Task starten (async)').item.json.task_id }}</p>\n<p><strong>Suchanfrage:</strong> {{ $json.result.query }}</p>\n<p><strong>Konfidenz:</strong> {{ $json.result.confidence }}</p>\n\n<h3>📋 Zusammenfassung</h3>\n<p>{{ $json.result.zusammenfassung }}</p>\n\n<h3>🔑 Kernpunkte</h3>\n<ul>\n{{ $json.result.kernpunkte.map(p => '<li>' + p + '</li>').join('\\n') }}\n</ul>\n\n<h3>🔗 Quellen</h3>\n<ul>\n{{ $json.result.quellen.map(u => '<li><a href=\"' + u + '\">' + u + '</a></li>').join('\\n') }}\n</ul>",
+        "options": {
+          "appendAttributionToSubject": false
+        }
+      },
+      "id": "gmail-2",
+      "name": "E-Mail senden",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1350, 220],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1",
+          "name": "My Gmail connection"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "={{ $json.status }} — noch nicht fertig"
+            }
+          ]
+        }
+      },
+      "id": "set-2",
+      "name": "Noch nicht fertig",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1350, 380]
+    }
+  ],
+  "connections": {
+    "Montag–Freitag 7 Uhr": {
+      "main": [
+        [{ "node": "Task starten (async)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Task starten (async)": {
+      "main": [
+        [{ "node": "90 Sekunden warten", "type": "main", "index": 0 }]
+      ]
+    },
+    "90 Sekunden warten": {
+      "main": [
+        [{ "node": "Ergebnis abholen", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ergebnis abholen": {
+      "main": [
+        [{ "node": "Fertig?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fertig?": {
+      "main": [
+        [{ "node": "E-Mail senden", "type": "main", "index": 0 }],
+        [{ "node": "Noch nicht fertig", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Async-Workflow: Task starten → 90s warten → Ergebnis abholen. Empfohlen für längere Recherchen (>2 Min). Bei 'Noch nicht fertig': Wait-Zeit auf 120s erhöhen."
+  }
+}
